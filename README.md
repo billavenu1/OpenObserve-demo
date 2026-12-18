@@ -57,8 +57,8 @@ Plain containers on one network. The first start downloads several images, so al
 **1. Get the code and set the logins.**
 
 ```powershell
-git clone <this repo> acme-observability-lab
-cd acme-observability-lab
+git clone https://github.com/billavenu1/OpenObserve-demo.git
+cd OpenObserve-demo
 Copy-Item .env.example .env
 notepad .env
 ```
