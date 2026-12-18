@@ -10,6 +10,28 @@ function B64($s) { [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($s)
 $o2auth = B64 "$($envs.O2_USER):$($envs.O2_PASSWORD)"
 $gfauth = B64 "$($envs.GRAFANA_USER):$($envs.GRAFANA_PASSWORD)"
 $img = "localhost/acme-app:dev"
+$images = [ordered]@{   # pinned: the versions the lab was tested with
+  openobserve = "public.ecr.aws/zinclabs/openobserve:v1.0.4"
+  postgres    = "docker.io/pgvector/pgvector:1.0.0-pg17-bookworm"
+  llmsim      = "ghcr.io/llm-d/llm-d-inference-sim:v0.11.2"
+  otel        = "docker.io/otel/opentelemetry-collector-contrib:0.156.0"
+}
+$local = @{ $img = "podman build -t $img -f apps/Containerfile apps" }
+if ($Grafana) { $local["localhost/acme-grafana:dev"] = "podman build -t localhost/acme-grafana:dev -f grafana/Containerfile grafana" }
+foreach ($i in $local.Keys) {
+  podman image exists $i
+  if ($LASTEXITCODE -ne 0) { throw "image $i is missing. Build it first: $($local[$i])" }
+}
+# Pull quietly before starting anything. Podman reports pull progress on stderr, which Windows
+# PowerShell 5.1 turns into a terminating error when the output is captured (for example `*> up.log`).
+foreach ($i in $images.Values) {
+  podman image exists $i
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host "pulling $i"
+    podman pull -q $i | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "could not pull $i" }
+  }
+}
 
 podman network exists acme-net; if (-not $?) { podman network create acme-net | Out-Null }
 foreach ($v in @("o2-lab-data") + @(if ($Grafana) { "grafana-data" })) { podman volume exists $v; if (-not $?) { podman volume create $v | Out-Null } }
@@ -19,6 +41,7 @@ function Start-Lab($name, [string[]]$runArgs) {
   podman container exists $name
   if ($?) { podman rm -f $name | Out-Null }
   podman run -d --name $name --network acme-net --restart unless-stopped @runArgs | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "could not start $name" }
   Write-Host "started $name"
 }
 function App($name, $module, $node, [string[]]$extra) {
@@ -32,7 +55,7 @@ Start-Lab openobserve-lab @("-p", "5080:5080", "-v", "o2-lab-data:/data", "-e", 
   "-e", "ZO_TELEMETRY=false",
   # Lab only: alert webhooks go to the incident bot on a private container IP, which the SSRF guard blocks.
   "-e", "ZO_SKIP_SSRF_CHECKS=true", "-e", "ZO_ROOT_USER_EMAIL=$($envs.O2_USER)",
-  "-e", "ZO_ROOT_USER_PASSWORD=$($envs.O2_PASSWORD)", "public.ecr.aws/zinclabs/openobserve:v1.0.4")
+  "-e", "ZO_ROOT_USER_PASSWORD=$($envs.O2_PASSWORD)", $images.openobserve)
 if ($Grafana) {
 Start-Lab grafana @("-p", "3000:3000", "-v", "grafana-data:/var/lib/grafana",
   "-v", "$root/grafana/provisioning:/etc/grafana/provisioning:ro",
@@ -48,10 +71,10 @@ Start-Lab grafana @("-p", "3000:3000", "-v", "grafana-data:/var/lib/grafana",
 # ---- data layer ---------------------------------------------------------------
 Start-Lab postgres @("-p", "127.0.0.1:5433:5432", "-e", "POSTGRES_USER=acme", "-e", "POSTGRES_PASSWORD=acme",
   "-e", "POSTGRES_DB=acme", "-v", "$root/db/seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro",
-  "docker.io/pgvector/pgvector:1.0.0-pg17-bookworm", "postgres", "-c", "shared_preload_libraries=pg_stat_statements")
+  $images.postgres, "postgres", "-c", "shared_preload_libraries=pg_stat_statements")
 
 # ---- inference: vLLM-compatible simulator (real vllm:* metrics, no GPU) -------------
-Start-Lab llm-sim @("-p", "8000:8000", "-e", "POD_IP=127.0.0.1", "ghcr.io/llm-d/llm-d-inference-sim:v0.11.2",
+Start-Lab llm-sim @("-p", "8000:8000", "-e", "POD_IP=127.0.0.1", $images.llmsim,
   "--model", "Qwen/Qwen2.5-1.5B-Instruct", "--port", "8000", "--mode", "random",
   "--max-num-seqs", "8", "--enable-kvcache", "--kv-cache-size", "384", "--max-model-len", "3072",
   "--time-to-first-token", "250ms", "--time-to-first-token-std-dev", "70ms",
@@ -63,7 +86,7 @@ App fake-dcgm fake_dcgm gpu-node-1 @("-e", "NODE_NAME=gpu-node-1")
 # ---- telemetry pipeline -------------------------------------------------------------
 Start-Lab otel-collector @("-p", "4317:4317", "-p", "4318:4318", "-e", "O2_AUTH=$o2auth",
   "-v", "$root/otel/collector.yaml:/etc/otelcol/config.yaml:ro",
-  "docker.io/otel/opentelemetry-collector-contrib:0.156.0", "--config=/etc/otelcol/config.yaml")
+  $images.otel, "--config=/etc/otelcol/config.yaml")
 
 # ---- the service ------------------------------------------------------------------------
 App agents agents app-node-1 @("-e", "LLM_URL=http://llm-gw:8000/v1")

@@ -49,6 +49,13 @@ podman machine init --cpus 8 --memory 8192
 podman machine start
 ```
 
+If you already had another Podman machine, the commands below still go to that one. Make the new
+machine the default first:
+
+```powershell
+podman system connection default podman-machine-default
+```
+
 The Kubernetes lab installs its own `kind`, `kubectl` and `helm` inside the Podman machine, so you
 don't need them on your computer.
 
@@ -90,8 +97,9 @@ podman build -t localhost/acme-grafana:dev -f grafana/Containerfile grafana
 ./scripts/up.ps1
 ```
 
-It prints `started <name>` for each container: OpenObserve, Postgres, the LLM simulator, the
-Collector and the apps. Add `-Grafana` to start Grafana too: `./scripts/up.ps1 -Grafana`.
+The first time, it downloads four pinned images (`pulling <image>`). Then it prints
+`started <name>` for each container: OpenObserve, Postgres, the LLM simulator, the Collector and
+the apps. Add `-Grafana` to start Grafana too: `./scripts/up.ps1 -Grafana`.
 
 **4. Load the dashboards and alerts into OpenObserve.**
 
@@ -99,6 +107,10 @@ Collector and the apps. Add `-Grafana` to start Grafana too: `./scripts/up.ps1 -
 python dashboards/build_dashboards.py --upload
 python alerts/build_alerts.py --upload
 ```
+
+On a new install, an alert can only be created once its stream has data, so the alert upload
+may print `waiting for data in <stream>` for a minute or two. It prints `skipped pod-restarting`
+here: that alert needs the Kubernetes lab.
 
 **5. Check that data is flowing.** Wait about 5 minutes for the load generator to fill the
 charts, then run:
@@ -250,7 +262,8 @@ already there.
 | Sign-in fails after you changed `.env` | OpenObserve keeps the password it was first started with. Change it in OpenObserve (**IAM** → **Users**), or delete the lab's data volume and start again |
 | A pod shows `ErrImageNeverPull` | The image is not in the cluster. Run `./k8s/lab.ps1 up` again: it reloads every image |
 | A panel is empty | Wait 5 minutes after starting, then run `python dashboards/check_dashboards.py`. Some panels are empty when everything is healthy |
-| `pod-restarting` alert fails to upload in the Podman lab | Expected: that lab has no Kubernetes metrics |
+| `podman` commands fail to connect, or act on a different machine | Another Podman machine is the default. Run `podman system connection default podman-machine-default` |
+| The alert upload prints `FAILED <alert>: Stream ... not found` | That stream got no data within 4 minutes. Let the lab run a few more minutes and upload again, or set `ALERT_WAIT=600` |
 | The markers are gone from the charts | Re-uploading a dashboard gives it a new id. `--upload` rebuilds them; or run `python dashboards/annotate.py` |
 | Everything is slow or pods are evicted | Both labs are running at once, and together they don't fit in 8 GB. Stop one |
 
@@ -287,7 +300,9 @@ teams that already use it. Turn it on with `./scripts/up.ps1 -Grafana` or
 
 `alerts/build_alerts.py` defines 17 alerts across the business, quality, API, agent, network,
 inference, compute, database, Kubernetes and logs layers. Each has a runbook in `docs/runbooks/`.
-Every alert calls the incident bot, which:
+`--upload` waits up to `ALERT_WAIT` seconds (default 240) for each alert's stream to get data, and
+skips the Kubernetes alert unless you add `--k8s` (`./k8s/lab.ps1 up` does). Every alert calls
+the incident bot, which:
 
 - opens one incident per alert (`INC-0001`, …) with its severity, layer and runbook;
 - records **time to detect** from the latest chaos start, and resolves the incident after 3

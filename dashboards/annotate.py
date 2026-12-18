@@ -24,7 +24,7 @@ def rows(stream, sql, start_us, end_us):
     try:
         return api("POST", "/_search?type=logs", body).get("hits", [])
     except Exception as e:  # stream may not exist yet
-        print(f"  no {stream} rows ({e})")
+        print(f"  no {stream} rows yet")
         return []
 
 

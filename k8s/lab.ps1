@@ -21,7 +21,7 @@ switch ($Command) {
     Write-Host "waiting for OpenObserve on :5081..."
     for ($i = 0; $i -lt 30; $i++) { try { Invoke-WebRequest http://localhost:5081/healthz -UseBasicParsing | Out-Null; break } catch { Start-Sleep 5 } }
     python "$root/dashboards/build_dashboards.py" --upload
-    python "$root/alerts/build_alerts.py" --upload
+    python "$root/alerts/build_alerts.py" --upload --k8s
     Remove-Item Env:O2_URL, Env:ACME_WEBHOOK
   }
   "start"   { Invoke-Machine "systemd-run --scope --user -p Delegate=yes podman start acme-control-plane acme-worker acme-worker2 >/dev/null; PATH=`$HOME/.local/bin:`$PATH kubectl wait --for=condition=Ready nodes --all --timeout=180s" }

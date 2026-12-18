@@ -2,6 +2,10 @@
 
     python alerts/build_alerts.py            # write alerts/*.json and docs/runbooks/*.md
     python alerts/build_alerts.py --upload   # also (re)create template, destination and alerts in OpenObserve
+    python alerts/build_alerts.py --upload --k8s   # the same, plus the Kubernetes alerts (k8s/lab.ps1 does this)
+
+On a new install some metric streams have no data yet. The upload waits up to ALERT_WAIT seconds
+(default 240) for them, then reports any alert it still could not create.
 
 Every alert posts to the incident bot (destination `incident-bot`), which opens and
 resolves incidents and writes the timeline. Symptom alerts watch what users feel;
@@ -13,6 +17,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -224,15 +229,32 @@ def main():
         if name not in wanted:  # removed from code -> removed from OpenObserve
             api("DELETE", f"/alerts/{alert_id}", v2=True)
             print(f"  deleted {name}")
+    pending = []
     for a in ALERTS:
-        body = to_o2(a)
-        if a["name"] in existing:
-            api("DELETE", f"/alerts/{existing[a['name']]}", v2=True)
-        try:
-            api("POST", "/alerts", body, v2=True)
-            print(f"  created {a['name']}")
-        except urllib.error.HTTPError as e:
-            print(f"  FAILED {a['name']}: {e.read().decode()[:300]}")
+        if a["layer"] == "kubernetes" and "--k8s" not in sys.argv:
+            print(f"  skipped {a['name']}: Kubernetes lab only (add --k8s)")
+        else:
+            pending.append(a)
+    deadline = time.time() + int(os.environ.get("ALERT_WAIT", "240"))
+    while pending:
+        waiting = []
+        for a in pending:
+            body = to_o2(a)
+            if a["name"] in existing:
+                api("DELETE", f"/alerts/{existing.pop(a['name'])}", v2=True)
+            try:
+                api("POST", "/alerts", body, v2=True)
+                print(f"  created {a['name']}")
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode()[:300]
+                if e.code == 404 and "not found" in msg and time.time() < deadline:
+                    waiting.append(a)  # its stream has no data yet
+                else:
+                    print(f"  FAILED {a['name']}: {msg}")
+        if waiting:
+            print(f"  waiting for data in {', '.join(to_o2(a)['stream_name'] for a in waiting)}")
+            time.sleep(20)
+        pending = waiting
 
 
 if __name__ == "__main__":

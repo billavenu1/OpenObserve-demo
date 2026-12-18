@@ -40,6 +40,8 @@ cost = meter.create_counter("acme.agent.cost_usd", unit="USD")
 handoffs = meter.create_counter("acme.agent.handoffs", description="Tasks handed to a human")
 retrieval_score = meter.create_histogram("acme.rag.retrieval.score")
 sql_errors = meter.create_counter("acme.sql.errors")
+for _kind in ("syntax", "timeout"):  # report zero from the start, so the series and its alert exist before any error
+    sql_errors.add(0, {"kind": _kind})
 token_usage = meter.create_histogram("gen_ai.client.token.usage", unit="{token}")
 op_duration = meter.create_histogram("gen_ai.client.operation.duration", unit="s")
 
