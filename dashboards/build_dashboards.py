@@ -594,7 +594,7 @@ def main():
         board = make().to_json()
         path = OUT / (board["title"].split("·")[1].strip().lower().replace(" ", "-").replace("(", "")
                       .replace(")", "") + ".json")
-        path.write_text(json.dumps(board, indent=2, ensure_ascii=False), encoding="utf-8")
+        path.write_text(json.dumps(board, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
         if upload:
             for old in existing.get(board["title"], []):
                 api("DELETE", f"/dashboards/{old}")

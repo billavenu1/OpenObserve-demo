@@ -162,7 +162,7 @@ def main():
         if any(p["queryType"] == "promql" for p in board.panels):  # pure SQL boards stay in OpenObserve
             boards.append((f"acme-{num}", convert(board, f"acme-{num}")))
     for uid, d in boards:
-        (OUT / f"{uid}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
+        (OUT / f"{uid}.json").write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
         print(f"wrote {uid}.json  {d['title']}  ({len(d['panels'])} panels)")
 
 

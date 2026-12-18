@@ -1,1 +1,4 @@
-*.sh text eol=lf
+# LF everywhere; PowerShell scripts keep CRLF for Windows PowerShell 5.1.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary

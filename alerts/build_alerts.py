@@ -211,8 +211,8 @@ def main():
     RUNBOOKS.mkdir(parents=True, exist_ok=True)
     out = ROOT / "alerts"
     for a in ALERTS:
-        (RUNBOOKS / f"{a['name']}.md").write_text(runbook(a), encoding="utf-8")
-        (out / f"{a['name']}.json").write_text(json.dumps(to_o2(a), indent=2), encoding="utf-8")
+        (RUNBOOKS / f"{a['name']}.md").write_text(runbook(a), encoding="utf-8", newline="\n")
+        (out / f"{a['name']}.json").write_text(json.dumps(to_o2(a), indent=2), encoding="utf-8", newline="\n")
     print(f"wrote {len(ALERTS)} alerts and runbooks")
     if "--upload" not in sys.argv:
         return
