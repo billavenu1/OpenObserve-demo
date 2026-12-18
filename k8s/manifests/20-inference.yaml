@@ -1,0 +1,81 @@
+# Inference node: vLLM-compatible simulator, the network path in front of it,
+# and the simulated DCGM exporter (a DaemonSet on GPU nodes, like NVIDIA's).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: llm-sim, namespace: acme-inference }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: llm-sim } }
+  template:
+    metadata: { labels: { app: llm-sim } }
+    spec:
+      nodeSelector: { gpu.sim: "true" }
+      containers:
+        - name: llm-sim
+          image: ghcr.io/llm-d/llm-d-inference-sim:latest
+          imagePullPolicy: IfNotPresent
+          args: [--model, Qwen/Qwen2.5-1.5B-Instruct, --port, "8000", --mode, random,
+                 --max-num-seqs, "8", --enable-kvcache, --kv-cache-size, "384", --max-model-len, "3072",
+                 --time-to-first-token, 250ms, --time-to-first-token-std-dev, 70ms,
+                 --inter-token-latency, 12ms, --inter-token-latency-std-dev, 3ms,
+                 --failure-injection-rate, "1", --failure-types, server_error]
+          env:
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+          ports: [{ containerPort: 8000, name: http }]
+          readinessProbe: { httpGet: { path: /health, port: 8000 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 200m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: llm-sim, namespace: acme-inference }
+spec:
+  selector: { app: llm-sim }
+  ports: [{ name: http, port: 8000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: llm-gw, namespace: acme-inference }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: llm-gw } }
+  template:
+    metadata: { labels: { app: llm-gw } }
+    spec:
+      nodeSelector: { role: apps }
+      containers:
+        - name: llm-gw
+          image: localhost/acme-app:dev
+          imagePullPolicy: Never
+          command: [python, -m, acme.netem]
+          env: [{ name: UPSTREAM, value: "llm-sim.acme-inference:8000" }]
+          ports: [{ containerPort: 8000, name: http }, { containerPort: 9100, name: control }, { containerPort: 9101, name: metrics }]
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: llm-gw, namespace: acme-inference }
+spec:
+  selector: { app: llm-gw }
+  ports: [{ name: http, port: 8000 }, { name: control, port: 9100 }, { name: metrics, port: 9101 }]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: nvidia-dcgm-exporter, namespace: acme-inference }
+spec:
+  selector: { matchLabels: { app: nvidia-dcgm-exporter } }
+  template:
+    metadata: { labels: { app: nvidia-dcgm-exporter, simulated: "true" } }
+    spec:
+      nodeSelector: { gpu.sim: "true" }
+      containers:
+        - name: fake-dcgm
+          image: localhost/acme-app:dev
+          imagePullPolicy: Never
+          command: [python, -m, acme.fake_dcgm]
+          env:
+            - { name: LLM_METRICS_URL, value: "http://llm-sim.acme-inference:8000/metrics" }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          ports: [{ containerPort: 9400, name: metrics }]
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 128Mi } }

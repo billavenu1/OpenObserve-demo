@@ -1,0 +1,17 @@
+# Three-node kind cluster on rootless Podman: one control plane, one app node,
+# one "GPU" inference node (simulated). The inference node is deliberately NOT
+# tainted, which is how the noisy-neighbour incident happens; the fix is a taint.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: acme
+nodes:
+  - role: control-plane
+    extraPortMappings:   # NodePorts reachable from Windows (offset from the Podman lab's ports)
+      - { containerPort: 30080, hostPort: 5081 }   # OpenObserve
+      - { containerPort: 30300, hostPort: 3001 }   # Grafana
+      - { containerPort: 30808, hostPort: 8081 }   # gateway
+      - { containerPort: 30895, hostPort: 8096 }   # incident bot
+  - role: worker
+    labels: { role: apps }
+  - role: worker
+    labels: { role: inference, gpu.sim: "true" }

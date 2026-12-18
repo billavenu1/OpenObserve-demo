@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: acme-apps }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: acme-data }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: acme-inference }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: batch }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: loadgen }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: observability }
+---
+# ---- OpenObserve (single node, persistent) ---------------------------------------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: openobserve, namespace: observability }
+spec:
+  serviceName: openobserve
+  replicas: 1
+  selector: { matchLabels: { app: openobserve } }
+  template:
+    metadata: { labels: { app: openobserve } }
+    spec:
+      nodeSelector: { role: apps }
+      containers:
+        - name: openobserve
+          image: public.ecr.aws/zinclabs/openobserve:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: ZO_DATA_DIR, value: /data }
+            - { name: ZO_TELEMETRY, value: "false" }
+            - { name: ZO_SKIP_SSRF_CHECKS, value: "true" }   # lab only: alert webhooks target in-cluster services
+            - name: ZO_ROOT_USER_EMAIL
+              valueFrom: { secretKeyRef: { name: o2-root, key: user } }
+            - name: ZO_ROOT_USER_PASSWORD
+              valueFrom: { secretKeyRef: { name: o2-root, key: password } }
+          ports: [{ containerPort: 5080, name: http }]
+          readinessProbe: { httpGet: { path: /healthz, port: 5080 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 200m, memory: 512Mi }, limits: { memory: 1536Mi } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: openobserve, namespace: observability }
+spec:
+  type: NodePort
+  selector: { app: openobserve }
+  ports: [{ name: http, port: 5080, targetPort: 5080, nodePort: 30080 }]
+---
+# ---- Postgres + pgvector ------------------------------------------------------------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres, namespace: acme-data }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      nodeSelector: { role: apps }
+      containers:
+        - name: postgres
+          image: docker.io/pgvector/pgvector:pg17
+          imagePullPolicy: IfNotPresent
+          args: ["-c", "shared_preload_libraries=pg_stat_statements"]
+          env:
+            - { name: POSTGRES_USER, value: acme }
+            - { name: POSTGRES_PASSWORD, value: acme }
+            - { name: POSTGRES_DB, value: acme }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe: { exec: { command: [pg_isready, -U, acme] }, periodSeconds: 10 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 768Mi } }
+          volumeMounts: [{ name: seed, mountPath: /docker-entrypoint-initdb.d }]
+      volumes: [{ name: seed, configMap: { name: postgres-seed } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: acme-data }
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]

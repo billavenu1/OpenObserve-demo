@@ -1,0 +1,51 @@
+# OTel agent: one per node. Node and pod metrics, container logs, and the OTLP
+# endpoint (hostPort 4318) that every app on the node sends to.
+mode: daemonset
+image: { repository: docker.io/otel/opentelemetry-collector-contrib, tag: "0.156.0", pullPolicy: IfNotPresent }
+command: { name: otelcol-contrib }
+presets:
+  kubernetesAttributes: { enabled: true }
+  kubeletMetrics: { enabled: true }      # pod and node CPU, memory, network
+  hostMetrics: { enabled: true }
+  logsCollection: { enabled: true }      # container stdout/stderr
+resources: { limits: { memory: 384Mi } }
+extraEnvs:
+  - name: O2_AUTH
+    valueFrom: { secretKeyRef: { name: o2-auth, key: basic } }
+config:
+  receivers:
+    kubeletstats:
+      # Lab only: kind's kubelet serving cert is self-signed without IP SANs. On a real
+      # cluster, enable serverTLSBootstrap and keep certificate verification on.
+      insecure_skip_verify: true
+  processors:
+    resource/env:
+      attributes: [{ key: deployment.environment, value: lab-k8s, action: upsert }]
+  exporters:
+    otlphttp/openobserve:
+      endpoint: http://openobserve.observability:5080/api/default
+      headers: { Authorization: "Basic ${env:O2_AUTH}" }
+    otlphttp/app-logs:
+      endpoint: http://openobserve.observability:5080/api/default
+      headers: { Authorization: "Basic ${env:O2_AUTH}", stream-name: app_logs }
+    otlphttp/k8s-logs:
+      endpoint: http://openobserve.observability:5080/api/default
+      headers: { Authorization: "Basic ${env:O2_AUTH}", stream-name: k8s_logs }
+  service:
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, resource/env, batch]
+        exporters: [otlphttp/openobserve]
+      metrics:
+        receivers: [otlp, kubeletstats, hostmetrics]
+        processors: [memory_limiter, k8sattributes, resource/env, batch]
+        exporters: [otlphttp/openobserve]
+      logs:                       # container logs from files
+        receivers: [filelog]
+        processors: [memory_limiter, k8sattributes, resource/env, batch]
+        exporters: [otlphttp/k8s-logs]
+      logs/app:                   # structured app logs over OTLP, with trace_id
+        receivers: [otlp]
+        processors: [memory_limiter, k8sattributes, resource/env, batch]
+        exporters: [otlphttp/app-logs]

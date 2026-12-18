@@ -1,0 +1,36 @@
+{
+  "name": "gpu-xid-error",
+  "stream_type": "metrics",
+  "stream_name": "dcgm_fi_dev_xid_errors",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "max(dcgm_fi_dev_xid_errors)",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 0
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "The GPU reported an XID error (simulated in this lab). | sev=1;layer=compute;runbook=docs/runbooks/gpu-xid-error.md",
+  "tags": [
+    "layer:compute",
+    "kind:cause",
+    "sev:1"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/gpu-xid-error.md"
+  }
+}

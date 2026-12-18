@@ -1,0 +1,36 @@
+{
+  "name": "llm-call-slow-but-server-fast",
+  "stream_type": "metrics",
+  "stream_name": "gen_ai_client_operation_duration_bucket",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "histogram_quantile(0.95, sum by (le) (rate(gen_ai_client_operation_duration_bucket[5m]))) - histogram_quantile(0.95, sum by (le) (rate(vllm:e2e_request_latency_seconds_bucket[5m])))",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 0.5
+    }
+  },
+  "trigger_condition": {
+    "period": 5,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "Agents see LLM calls 0.5 s slower than the LLM server reports: time is lost in the network path. | sev=3;layer=network;runbook=docs/runbooks/llm-call-slow-but-server-fast.md",
+  "tags": [
+    "layer:network",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/llm-call-slow-but-server-fast.md"
+  }
+}

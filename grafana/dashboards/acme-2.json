@@ -1,0 +1,360 @@
+{
+  "uid": "acme-2",
+  "title": "Acme Insights · 2 Agents and LLM calls",
+  "description": "LangGraph graphs, tool calls, tokens and the slowest LLM calls (from traces and GenAI metrics).",
+  "tags": [
+    "acme-insights"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "name": "Incidents",
+        "target": {
+          "type": "tags",
+          "tags": [
+            "incidents"
+          ],
+          "matchAny": true,
+          "limit": 200
+        }
+      },
+      {
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "name": "Chaos and deploys",
+        "target": {
+          "type": "tags",
+          "tags": [
+            "timeline"
+          ],
+          "matchAny": true,
+          "limit": 200
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Tokens per minute (input vs output)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 8,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 35,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "expr": "60 * sum by (gen_ai_token_type) (rate(gen_ai_client_token_usage_sum[5m]))",
+          "legendFormat": "{{gen_ai_token_type}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "P95 LLM call duration (s)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 9,
+        "w": 8,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(gen_ai_client_operation_duration_bucket[5m])))",
+          "legendFormat": "p95 chat",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "LLM calls per task (avg)",
+      "description": "Rises when graphs loop: e.g. SQL retries after a bad deploy.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 9,
+        "w": 8,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "expr": "sum by (agent) (rate(acme_agent_llm_calls_per_task_sum[5m])) / sum by (agent) (rate(acme_agent_llm_calls_per_task_count[5m]))",
+          "legendFormat": "{{agent}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Tool calls per minute by status",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": true,
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "expr": "60 * sum by (tool, status) (rate(acme_agent_tool_calls[5m]))",
+          "legendFormat": "{{tool}} · {{status}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "RAG top retrieval score (median)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "openobserve-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "openobserve-prom"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(acme_rag_retrieval_score_bucket[5m])))",
+          "legendFormat": "median score",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "Trace and log panels",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "These panels query traces and logs with SQL, so they live in OpenObserve: *P95 agent run time by agent (ms)*, *Average time per LangGraph node (ms)*, *Slowest LLM calls (last range)*. Open [OpenObserve dashboards](http://localhost:5080/web/dashboards)."
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "OpenObserve",
+      "url": "http://localhost:5080/web/dashboards",
+      "type": "link",
+      "targetBlank": true
+    },
+    {
+      "title": "Acme dashboards",
+      "type": "dashboards",
+      "tags": [
+        "acme-insights"
+      ],
+      "asDropdown": true
+    }
+  ]
+}

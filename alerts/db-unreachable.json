@@ -1,0 +1,36 @@
+{
+  "name": "db-unreachable",
+  "stream_type": "metrics",
+  "stream_name": "tcpcheck_status",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "min(max_over_time(tcpcheck_status[1m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": "<",
+      "value": 1
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "The collector cannot open a TCP connection to Postgres: the database is down or unreachable. | sev=1;layer=database;runbook=docs/runbooks/db-unreachable.md",
+  "tags": [
+    "layer:database",
+    "kind:cause",
+    "sev:1"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/db-unreachable.md"
+  }
+}

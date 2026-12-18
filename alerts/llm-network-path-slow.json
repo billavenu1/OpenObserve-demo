@@ -1,0 +1,36 @@
+{
+  "name": "llm-network-path-slow",
+  "stream_type": "metrics",
+  "stream_name": "httpcheck_duration",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "max(httpcheck_duration{http_url=~\"http://llm-gw[.:].*\"}) - max(httpcheck_duration{http_url=~\"http://llm-sim[.:].*\"})",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 200
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "The same health check is 200 ms slower through the agents' network path (llm-gw) than direct: time is lost between the agents and the LLM server, not in it. | sev=3;layer=network;runbook=docs/runbooks/llm-network-path-slow.md",
+  "tags": [
+    "layer:network",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/llm-network-path-slow.md"
+  }
+}

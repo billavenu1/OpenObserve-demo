@@ -1,0 +1,89 @@
+# OTel Collector for the Acme Insights lab: apps push OTLP, the collector
+# scrapes the LLM server, the simulated GPU exporter, Postgres and the host,
+# stamps shared labels and ships everything to OpenObserve.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: vllm
+          scrape_interval: 15s
+          static_configs: [{ targets: ["llm-sim:8000"], labels: { k8s_node_name: gpu-node-1, k8s_pod_name: llm-sim } }]
+        - job_name: dcgm
+          scrape_interval: 15s
+          static_configs: [{ targets: ["fake-dcgm:9400"] }]
+        - job_name: llm-gw
+          scrape_interval: 15s
+          static_configs: [{ targets: ["llm-gw:9101"], labels: { k8s_node_name: app-node-1, k8s_pod_name: llm-gw } }]
+  postgresql:
+    endpoint: postgres:5432
+    transport: tcp
+    username: acme
+    password: acme
+    databases: [acme]
+    collection_interval: 15s
+    tls: { insecure: true }
+  hostmetrics:
+    collection_interval: 15s
+    scrapers:
+      cpu: {}
+      memory: {}
+      load: {}
+      filesystem: {}
+      network: {}
+      paging: {}
+  httpcheck:
+    collection_interval: 15s
+    targets:
+      - { endpoint: http://gateway:8080/healthz, method: GET }
+      - { endpoint: http://llm-sim:8000/health, method: GET }   # LLM server, direct
+      - { endpoint: http://llm-gw:8000/health, method: GET }    # same server, through the network path agents use
+      - { endpoint: http://openobserve-lab:5080/healthz, method: GET }
+  tcpcheck:                       # is Postgres accepting connections? (works when it emits nothing else)
+    collection_interval: 15s
+    targets:
+      - { endpoint: "postgres:5432" }
+
+processors:
+  batch: {}
+  memory_limiter: { check_interval: 1s, limit_mib: 300 }
+  resource/env:
+    attributes:
+      - { key: deployment.environment, value: lab, action: upsert }
+  resource/host:
+    attributes:
+      - { key: host.name, value: app-node-1, action: upsert }
+      - { key: k8s.node.name, value: app-node-1, action: upsert }
+
+exporters:
+  otlphttp/openobserve:
+    endpoint: http://openobserve-lab:5080/api/default
+    headers:
+      Authorization: "Basic ${env:O2_AUTH}"
+  otlphttp/openobserve-logs:   # same backend; the header picks the logs stream
+    endpoint: http://openobserve-lab:5080/api/default
+    headers:
+      Authorization: "Basic ${env:O2_AUTH}"
+      stream-name: app_logs
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/env, batch]
+      exporters: [otlphttp/openobserve]
+    metrics:
+      receivers: [otlp, prometheus, httpcheck, tcpcheck]
+      processors: [memory_limiter, resource/env, batch]
+      exporters: [otlphttp/openobserve]
+    metrics/host:
+      receivers: [hostmetrics, postgresql]
+      processors: [memory_limiter, resource/env, resource/host, batch]
+      exporters: [otlphttp/openobserve]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/env, batch]
+      exporters: [otlphttp/openobserve-logs]

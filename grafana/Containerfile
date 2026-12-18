@@ -1,0 +1,12 @@
+# Grafana with the OpenObserve data source plugin (unsigned, from OpenObserve's release bucket).
+FROM docker.io/grafana/grafana:13.4.0
+USER root
+RUN mkdir -p /var/lib/grafana/plugins \
+ && wget -qO /tmp/zo_gp.tar.gz https://zincsearch-releases.s3.us-west-2.amazonaws.com/zo_gp/zo_gp.tar.gz \
+ && tar -xzf /tmp/zo_gp.tar.gz -C /var/lib/grafana/plugins \
+ && rm /tmp/zo_gp.tar.gz \
+ && chown -R 472:0 /var/lib/grafana/plugins
+USER 472
+ENV GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=openobserve
+
+

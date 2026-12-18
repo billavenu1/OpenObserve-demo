@@ -1,0 +1,36 @@
+{
+  "name": "pod-restarting",
+  "stream_type": "metrics",
+  "stream_name": "k8s_container_restarts",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "max(k8s_container_restarts{k8s_namespace_name=~\"acme-.*|loadgen|batch|observability\"})",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 2
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "An app container has restarted more than twice (crash loop or OOM kill). | sev=3;layer=kubernetes;runbook=docs/runbooks/pod-restarting.md",
+  "tags": [
+    "layer:kubernetes",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/pod-restarting.md"
+  }
+}

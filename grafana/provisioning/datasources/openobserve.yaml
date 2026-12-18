@@ -1,0 +1,28 @@
+apiVersion: 1
+datasources:
+  # Metrics: OpenObserve speaks PromQL, so Grafana's own Prometheus data source works.
+  - name: OpenObserve (PromQL)
+    uid: openobserve-prom
+    type: prometheus
+    access: proxy
+    url: ${O2_URL}/api/default/prometheus
+    basicAuth: true
+    basicAuthUser: ${O2_USER}
+    secureJsonData:
+      basicAuthPassword: ${O2_PASSWORD}
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s
+    isDefault: true
+  # Logs: OpenObserve's own plugin (unsigned; allowed in the image). Use it in Explore.
+  - name: OpenObserve (logs)
+    uid: openobserve-logs
+    type: openobserve
+    access: proxy
+    url: ${O2_URL}
+    basicAuth: true
+    basicAuthUser: ${O2_USER}
+    secureJsonData:
+      basicAuthPassword: ${O2_PASSWORD}
+    jsonData:
+      organization: default

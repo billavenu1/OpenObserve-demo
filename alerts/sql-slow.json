@@ -1,0 +1,31 @@
+{
+  "name": "sql-slow",
+  "stream_type": "traces",
+  "stream_name": "default",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "sql",
+    "sql": "SELECT substr(db_statement, 1, 80) AS statement, approx_percentile_cont(duration, 0.95) / 1000 AS p95_ms FROM \"default\" WHERE db_system = 'postgresql' GROUP BY statement HAVING approx_percentile_cont(duration, 0.95) / 1000 > 250"
+  },
+  "trigger_condition": {
+    "period": 5,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "At least one SQL statement has a P95 above 250 ms. | sev=3;layer=database;runbook=docs/runbooks/sql-slow.md",
+  "tags": [
+    "layer:database",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/sql-slow.md"
+  }
+}

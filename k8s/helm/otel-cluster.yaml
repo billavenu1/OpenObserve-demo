@@ -1,0 +1,87 @@
+# OTel cluster collector: one replica. Cluster state and events, plus scrapes of
+# the inference server, the (simulated) DCGM exporter, the network path, Postgres
+# and synthetic probes. Relabel rules copy node and pod onto every scraped metric.
+mode: deployment
+replicaCount: 1
+image: { repository: docker.io/otel/opentelemetry-collector-contrib, tag: "0.156.0", pullPolicy: IfNotPresent }
+command: { name: otelcol-contrib }
+presets:
+  clusterMetrics: { enabled: true }      # restarts, OOM kills, pending pods, phases
+  kubernetesEvents: { enabled: true }
+resources: { limits: { memory: 384Mi } }
+clusterRole:
+  create: true
+  rules:
+    - apiGroups: [""]
+      resources: [pods, nodes, endpoints, services]
+      verbs: [get, list, watch]
+extraEnvs:
+  - name: O2_AUTH
+    valueFrom: { secretKeyRef: { name: o2-auth, key: basic } }
+config:
+  receivers:
+    prometheus:
+      config:
+        scrape_configs:
+          - job_name: vllm
+            scrape_interval: 15s
+            kubernetes_sd_configs: [{ role: pod, namespaces: { names: [acme-inference] } }]
+            relabel_configs:
+              - { source_labels: [__meta_kubernetes_pod_label_app], regex: llm-sim, action: keep }
+              - { source_labels: [__meta_kubernetes_pod_container_port_number], regex: "8000", action: keep }
+              - { source_labels: [__meta_kubernetes_pod_node_name], target_label: k8s_node_name }
+              - { source_labels: [__meta_kubernetes_pod_name], target_label: k8s_pod_name }
+              - { source_labels: [__meta_kubernetes_namespace], target_label: k8s_namespace_name }
+          - job_name: dcgm
+            scrape_interval: 15s
+            kubernetes_sd_configs: [{ role: pod, namespaces: { names: [acme-inference] } }]
+            relabel_configs:
+              - { source_labels: [__meta_kubernetes_pod_label_app], regex: nvidia-dcgm-exporter, action: keep }
+              - { source_labels: [__meta_kubernetes_pod_node_name], target_label: k8s_node_name }
+              - { source_labels: [__meta_kubernetes_pod_name], target_label: k8s_pod_name }
+          - job_name: llm-gw
+            scrape_interval: 15s
+            kubernetes_sd_configs: [{ role: pod, namespaces: { names: [acme-inference] } }]
+            relabel_configs:
+              - { source_labels: [__meta_kubernetes_pod_label_app], regex: llm-gw, action: keep }
+              - { source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9101", action: keep }
+              - { source_labels: [__meta_kubernetes_pod_node_name], target_label: k8s_node_name }
+              - { source_labels: [__meta_kubernetes_pod_name], target_label: k8s_pod_name }
+    postgresql:
+      endpoint: postgres.acme-data:5432
+      transport: tcp
+      username: acme
+      password: acme
+      databases: [acme]
+      collection_interval: 15s
+      tls: { insecure: true }
+    httpcheck:
+      collection_interval: 15s
+      targets:
+        - { endpoint: "http://gateway.acme-apps:8080/healthz", method: GET }
+        - { endpoint: "http://llm-sim.acme-inference:8000/health", method: GET }
+        - { endpoint: "http://llm-gw.acme-inference:8000/health", method: GET }
+        - { endpoint: "http://openobserve.observability:5080/healthz", method: GET }
+    tcpcheck:
+      collection_interval: 15s
+      targets: [{ endpoint: "postgres.acme-data:5432" }]
+  processors:
+    resource/env:
+      attributes: [{ key: deployment.environment, value: lab-k8s, action: upsert }]
+  exporters:
+    otlphttp/openobserve:
+      endpoint: http://openobserve.observability:5080/api/default
+      headers: { Authorization: "Basic ${env:O2_AUTH}" }
+    otlphttp/k8s-events:
+      endpoint: http://openobserve.observability:5080/api/default
+      headers: { Authorization: "Basic ${env:O2_AUTH}", stream-name: k8s_events }
+  service:
+    pipelines:
+      metrics:
+        receivers: [k8s_cluster, prometheus, postgresql, httpcheck, tcpcheck]
+        processors: [memory_limiter, resource/env, batch]
+        exporters: [otlphttp/openobserve]
+      logs:
+        receivers: [k8sobjects]
+        processors: [memory_limiter, resource/env, batch]
+        exporters: [otlphttp/k8s-events]

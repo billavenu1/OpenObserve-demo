@@ -1,0 +1,36 @@
+{
+  "name": "gpu-memory-high",
+  "stream_type": "metrics",
+  "stream_name": "dcgm_fi_dev_fb_used",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "100 * max(dcgm_fi_dev_fb_used / (dcgm_fi_dev_fb_used + dcgm_fi_dev_fb_free))",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 90
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "GPU memory is above 90%. | sev=3;layer=compute;runbook=docs/runbooks/gpu-memory-high.md",
+  "tags": [
+    "layer:compute",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/gpu-memory-high.md"
+  }
+}

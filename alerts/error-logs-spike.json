@@ -1,0 +1,31 @@
+{
+  "name": "error-logs-spike",
+  "stream_type": "logs",
+  "stream_name": "app_logs",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "sql",
+    "sql": "SELECT count(*) AS errors FROM \"app_logs\" WHERE severity = 'ERROR' HAVING count(*) > 25"
+  },
+  "trigger_condition": {
+    "period": 5,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "More than 25 ERROR log lines in 5 minutes. | sev=3;layer=logs;runbook=docs/runbooks/error-logs-spike.md",
+  "tags": [
+    "layer:logs",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/error-logs-spike.md"
+  }
+}

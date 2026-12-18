@@ -1,0 +1,8 @@
+FROM docker.io/library/python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY acme ./acme
+ENV PYTHONUNBUFFERED=1
+# Pick the component with: podman run acme-app python -m acme.<gateway|agents|fake_dcgm|loadgen>
+CMD ["python", "-m", "acme.gateway"]

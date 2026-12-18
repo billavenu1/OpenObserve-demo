@@ -1,0 +1,36 @@
+{
+  "name": "gateway-5xx",
+  "stream_type": "metrics",
+  "stream_name": "http_server_duration_count",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "sum(rate(http_server_duration_count{service_name=\"gateway\",http_status_code=~\"5..\"}[5m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 0.05
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "Gateway returns 5xx to users. | sev=2;layer=api;runbook=docs/runbooks/gateway-5xx.md",
+  "tags": [
+    "layer:api",
+    "kind:symptom",
+    "sev:2"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/gateway-5xx.md"
+  }
+}

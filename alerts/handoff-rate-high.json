@@ -1,0 +1,36 @@
+{
+  "name": "handoff-rate-high",
+  "stream_type": "metrics",
+  "stream_name": "acme_agent_handoffs",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "100 * sum(rate(acme_agent_handoffs[10m])) / sum(rate(acme_agent_tasks[10m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 20
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "More than 20% of tasks are handed to a human. | sev=3;layer=business;runbook=docs/runbooks/handoff-rate-high.md",
+  "tags": [
+    "layer:business",
+    "kind:symptom",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/handoff-rate-high.md"
+  }
+}

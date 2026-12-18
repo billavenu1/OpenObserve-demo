@@ -1,0 +1,36 @@
+{
+  "name": "kv-cache-high",
+  "stream_type": "metrics",
+  "stream_name": "vllm:kv_cache_usage_perc",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "max(vllm:kv_cache_usage_perc)",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 0.9
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "KV cache is above 90%: the server will queue or pre-empt. | sev=3;layer=inference;runbook=docs/runbooks/kv-cache-high.md",
+  "tags": [
+    "layer:inference",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/kv-cache-high.md"
+  }
+}

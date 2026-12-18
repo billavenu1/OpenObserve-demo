@@ -1,0 +1,36 @@
+{
+  "name": "task-success-low",
+  "stream_type": "metrics",
+  "stream_name": "acme_agent_tasks",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "100 * sum(rate(acme_agent_tasks{status=\"success\"}[5m])) / sum(rate(acme_agent_tasks[5m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": "<",
+      "value": 80
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "Fewer than 80% of agent tasks succeed. | sev=2;layer=business;runbook=docs/runbooks/task-success-low.md",
+  "tags": [
+    "layer:business",
+    "kind:symptom",
+    "sev:2"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/task-success-low.md"
+  }
+}

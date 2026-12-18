@@ -1,0 +1,36 @@
+{
+  "name": "eval-pass-rate-low",
+  "stream_type": "metrics",
+  "stream_name": "acme_eval_pass_rate",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "min(acme_eval_pass_rate)",
+    "promql_condition": {
+      "column": "value",
+      "operator": "<",
+      "value": 75
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "The golden-set eval pass rate dropped below 75% for an agent. | sev=3;layer=quality;runbook=docs/runbooks/eval-pass-rate-low.md",
+  "tags": [
+    "layer:quality",
+    "kind:symptom",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/eval-pass-rate-low.md"
+  }
+}

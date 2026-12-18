@@ -1,0 +1,36 @@
+{
+  "name": "sql-errors",
+  "stream_type": "metrics",
+  "stream_name": "acme_sql_errors",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "60 * sum(rate(acme_sql_errors[5m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 1
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "Agent-generated SQL is failing (more than 1 per minute). | sev=3;layer=database;runbook=docs/runbooks/sql-errors.md",
+  "tags": [
+    "layer:database",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/sql-errors.md"
+  }
+}

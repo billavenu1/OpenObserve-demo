@@ -1,0 +1,36 @@
+{
+  "name": "probe-failing",
+  "stream_type": "metrics",
+  "stream_name": "httpcheck_status",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "min(max_over_time(httpcheck_status{http_status_class=\"2xx\"}[2m]))",
+    "promql_condition": {
+      "column": "value",
+      "operator": "<",
+      "value": 1
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "A synthetic health probe has not returned 2xx for 2 minutes. | sev=2;layer=network;runbook=docs/runbooks/probe-failing.md",
+  "tags": [
+    "layer:network",
+    "kind:cause",
+    "sev:2"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/probe-failing.md"
+  }
+}

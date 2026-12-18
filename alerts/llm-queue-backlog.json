@@ -1,0 +1,36 @@
+{
+  "name": "llm-queue-backlog",
+  "stream_type": "metrics",
+  "stream_name": "vllm:num_requests_waiting",
+  "is_real_time": false,
+  "query_condition": {
+    "type": "promql",
+    "promql": "sum(vllm:num_requests_waiting)",
+    "promql_condition": {
+      "column": "value",
+      "operator": ">",
+      "value": 4
+    }
+  },
+  "trigger_condition": {
+    "period": 2,
+    "operator": ">=",
+    "threshold": 1,
+    "frequency": 1,
+    "frequency_type": "minutes",
+    "silence": 0
+  },
+  "destinations": [
+    "incident-bot"
+  ],
+  "enabled": true,
+  "description": "Requests are queueing in the LLM server. | sev=3;layer=inference;runbook=docs/runbooks/llm-queue-backlog.md",
+  "tags": [
+    "layer:inference",
+    "kind:cause",
+    "sev:3"
+  ],
+  "context_attributes": {
+    "runbook": "docs/runbooks/llm-queue-backlog.md"
+  }
+}
