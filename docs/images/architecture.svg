@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Architecture of the Acme Insights observability lab</title>
+<defs>
+<marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/></marker>
+<marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+<marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+<marker id="a-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="a-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+</defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text x="40" y="44" text-anchor="start" font-size="22" font-weight="600" fill="#1f2937">Acme Insights: one pipeline from GPU to agent</text>
+<text x="40" y="70" text-anchor="start" font-size="14" font-weight="400" fill="#6b7280">Every source is labelled with the same node and pod, so every layer joins on one key.</text>
+<rect x="40" y="100" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="122.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Agents and gateway</text>
+<text x="175.0" y="142.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">OTel SDK: traces, metrics, logs</text>
+<rect x="40" y="170" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="192.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Container logs</text>
+<text x="175.0" y="212.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">every pod, from the node</text>
+<rect x="40" y="240" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="262.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Kubelet</text>
+<text x="175.0" y="282.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">pod and node CPU, memory</text>
+<rect x="40" y="310" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="332.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">vLLM /metrics</text>
+<text x="175.0" y="352.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">queue, KV cache, TTFT</text>
+<rect x="40" y="380" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="402.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">DCGM exporter</text>
+<text x="175.0" y="422.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">GPU use, memory, XID</text>
+<rect x="40" y="450" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="472.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Kubernetes API</text>
+<text x="175.0" y="492.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">pod state, restarts, events</text>
+<rect x="40" y="520" width="270" height="54" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="175.0" y="542.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Postgres and probes</text>
+<text x="175.0" y="562.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">DB stats, HTTP and TCP checks</text>
+<rect x="420" y="96" width="300" height="212" rx="10" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1.5"/>
+<text x="570.0" y="176.9" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">OTel agent</text>
+<text x="570.0" y="197.1" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">DaemonSet, one per node</text>
+<text x="570.0" y="217.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280"></text>
+<text x="570.0" y="237.6" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">adds k8s_node_name, k8s_pod_name</text>
+<rect x="420" y="316" width="300" height="286" rx="10" fill="#eef2ff" stroke="#c7d2fe" stroke-width="1.5"/>
+<text x="570.0" y="423.8" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">OTel cluster collector</text>
+<text x="570.0" y="444.0" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">one replica</text>
+<text x="570.0" y="464.2" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280"></text>
+<text x="570.0" y="484.5" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">scrapes found by Kubernetes discovery,</text>
+<text x="570.0" y="504.8" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">relabelled with the pod&#x27;s node</text>
+<line x1="310" y1="127.0" x2="420" y2="127.0" stroke="#16a34a" stroke-width="2" marker-end="url(#a-green)"/>
+<line x1="310" y1="197.0" x2="420" y2="197.0" stroke="#ea580c" stroke-width="2" marker-end="url(#a-orange)"/>
+<line x1="310" y1="267.0" x2="420" y2="267.0" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<line x1="310" y1="337.0" x2="420" y2="337.0" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<line x1="310" y1="407.0" x2="420" y2="407.0" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<line x1="310" y1="477.0" x2="420" y2="477.0" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<line x1="310" y1="547.0" x2="420" y2="547.0" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<rect x="850" y="150" width="310" height="230" rx="10" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+<text x="1005.0" y="233.2" text-anchor="middle" font-size="19" font-weight="600" fill="#1f2937">OpenObserve</text>
+<text x="1005.0" y="258.8" text-anchor="middle" font-size="17" font-weight="400" fill="#6b7280">logs · metrics · traces</text>
+<text x="1005.0" y="284.5" text-anchor="middle" font-size="17" font-weight="400" fill="#6b7280">10 dashboards · 17 alerts</text>
+<text x="1005.0" y="310.1" text-anchor="middle" font-size="17" font-weight="400" fill="#6b7280">incidents and timeline streams</text>
+<line x1="720" y1="200" x2="850" y2="230" stroke="#1f2937" stroke-width="2.5" marker-end="url(#a-ink)"/>
+<line x1="720" y1="460" x2="850" y2="320" stroke="#1f2937" stroke-width="2.5" marker-end="url(#a-ink)"/>
+<text x="785" y="200" text-anchor="middle" font-size="13" font-weight="400" fill="#1f2937">OTLP</text>
+<text x="800" y="410" text-anchor="middle" font-size="13" font-weight="400" fill="#1f2937">OTLP</text>
+<rect x="850" y="460" width="310" height="90" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="1005.0" y="500.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Incident bot</text>
+<text x="1005.0" y="520.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">incidents, time to detect, markers</text>
+<line x1="950" y1="380" x2="950" y2="460" stroke="#7c3aed" stroke-width="2" marker-end="url(#a-accent)"/>
+<line x1="1060" y1="460" x2="1060" y2="380" stroke="#7c3aed" stroke-width="2" marker-end="url(#a-accent)"/>
+<text x="944" y="425" text-anchor="end" font-size="13" font-weight="400" fill="#7c3aed">alerts</text>
+<text x="1066" y="425" text-anchor="start" font-size="13" font-weight="400" fill="#7c3aed">incidents, markers</text>
+<line x1="40" y1="610" x2="80" y2="610" stroke="#2563eb" stroke-width="2" marker-end="url(#a-blue)"/>
+<text x="90" y="615" text-anchor="start" font-size="13" font-weight="400" fill="#6b7280">metrics</text>
+<line x1="270" y1="610" x2="310" y2="610" stroke="#16a34a" stroke-width="2" marker-end="url(#a-green)"/>
+<text x="320" y="615" text-anchor="start" font-size="13" font-weight="400" fill="#6b7280">traces, metrics, logs</text>
+<line x1="500" y1="610" x2="540" y2="610" stroke="#ea580c" stroke-width="2" marker-end="url(#a-orange)"/>
+<text x="550" y="615" text-anchor="start" font-size="13" font-weight="400" fill="#6b7280">logs</text>
+<line x1="730" y1="610" x2="770" y2="610" stroke="#7c3aed" stroke-width="2" marker-end="url(#a-accent)"/>
+<text x="780" y="615" text-anchor="start" font-size="13" font-weight="400" fill="#6b7280">alert loop</text>
+</svg>

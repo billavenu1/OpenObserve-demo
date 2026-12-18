@@ -33,8 +33,11 @@ load_image() {
   done
   rm -f "$tar"
 }
-for img in ${IMAGES:-localhost/acme-app:dev localhost/acme-grafana:dev public.ecr.aws/zinclabs/openobserve:latest \
-           ghcr.io/llm-d/llm-d-inference-sim:latest docker.io/pgvector/pgvector:pg17 \
+# Grafana is optional: WITH_GRAFANA=1 (or `./k8s/lab.ps1 up grafana`) adds it.
+GRAFANA_IMG=""
+if [ "${WITH_GRAFANA:-}" = 1 ]; then GRAFANA_IMG="localhost/acme-grafana:dev"; fi
+for img in ${IMAGES:-localhost/acme-app:dev $GRAFANA_IMG public.ecr.aws/zinclabs/openobserve:v1.0.4 \
+           ghcr.io/llm-d/llm-d-inference-sim:v0.11.2 docker.io/pgvector/pgvector:1.0.0-pg17-bookworm \
            docker.io/otel/opentelemetry-collector-contrib:0.156.0}; do
   echo "loading $img"; load_image "$img"
 done
@@ -54,19 +57,27 @@ kubectl -n acme-apps create secret generic lab-auth --from-literal=o2="$(b64 "$O
   --from-literal=grafana="$(b64 "$GF_USER:$GF_PASSWORD")" --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n acme-data create configmap postgres-seed --from-file=seed.sql=db/seed.sql \
   --dry-run=client -o yaml | kubectl apply -f -
+if [ "${WITH_GRAFANA:-}" = 1 ]; then
 kubectl -n observability create configmap grafana-datasources --from-file=grafana/provisioning/datasources \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n observability create configmap grafana-providers --from-file=grafana/provisioning/dashboards \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n observability create configmap grafana-dashboards --from-file=grafana/dashboards \
   --dry-run=client -o yaml | kubectl apply -f -
+fi
 
 # 4. workloads
-kubectl apply -f k8s/manifests/
+for f in k8s/manifests/*.yaml; do
+  case "$f" in *grafana*) [ "${WITH_GRAFANA:-}" = 1 ] || continue ;; esac
+  kubectl apply -f "$f"
+done
+# Without Grafana, the incident bot writes markers to OpenObserve only.
+if [ "${WITH_GRAFANA:-}" != 1 ]; then kubectl -n acme-apps set env deploy/incident-bot GRAFANA_URL- >/dev/null; fi
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts >/dev/null 2>&1 || true
 helm repo update open-telemetry >/dev/null
-helm upgrade --install otel-agent open-telemetry/opentelemetry-collector -n observability -f k8s/helm/otel-agent.yaml
-helm upgrade --install otel-cluster open-telemetry/opentelemetry-collector -n observability -f k8s/helm/otel-cluster.yaml
+CHART_VERSION=0.185.0   # opentelemetry-collector chart the lab was tested with
+helm upgrade --install otel-agent open-telemetry/opentelemetry-collector --version "$CHART_VERSION" -n observability -f k8s/helm/otel-agent.yaml
+helm upgrade --install otel-cluster open-telemetry/opentelemetry-collector --version "$CHART_VERSION" -n observability -f k8s/helm/otel-cluster.yaml
 
 echo "waiting for workloads..."
 kubectl -n observability rollout status statefulset/openobserve --timeout=300s
@@ -74,4 +85,4 @@ for ns in acme-data acme-inference acme-apps loadgen observability; do
   kubectl -n $ns wait --for=condition=Ready pods --all --timeout=300s || true
 done
 kubectl get pods -A -o wide | grep -v kube-system
-echo "OpenObserve http://localhost:5081 | Grafana http://localhost:3001 | Gateway http://localhost:8081/docs | Incidents http://localhost:8096/incidents"
+echo "OpenObserve http://localhost:5081 | Gateway http://localhost:8081/docs | Incidents http://localhost:8096/incidents"

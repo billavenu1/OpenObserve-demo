@@ -1,5 +1,7 @@
 # Acme Insights: a full-stack AI observability lab
 
+[![CI](https://github.com/billavenu1/OpenObserve-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/billavenu1/OpenObserve-demo/actions/workflows/ci.yml)
+
 One view from the GPU to the agent. This lab runs a small agentic data-analysis service for a
 fictional company, Acme Insights, and watches every layer under it: the agents, the LLM server,
 the (simulated) GPU, Postgres, the network and Kubernetes. Logs, metrics and traces go through the
@@ -8,6 +10,10 @@ timeline. You can then break it eight different ways and see how fast each fault
 
 No GPU is needed. The LLM is a vLLM-compatible simulator, and the GPU metrics are simulated from
 its load. Everything runs on a laptop under rootless Podman.
+
+![Every source goes through two OTel collectors into OpenObserve; alerts call the incident bot, which writes incidents and dashboard markers back](docs/images/architecture.svg)
+
+The service itself:
 
 ```
 loadgen ─► gateway (FastAPI) ─► agents (LangGraph: sql-analyst, rag, report)
@@ -24,7 +30,7 @@ OpenObserve alerts ─► incident-bot ─► incidents and timeline streams, ma
 [Run it: Podman lab](#run-it-podman-lab-quick-start) ·
 [Run it: Kubernetes lab](#run-it-kubernetes-lab) · [Take the tour](#take-the-tour) ·
 [Break it](#break-it-chaos-scenarios) · [Troubleshooting](#troubleshooting) ·
-[Reference](#reference)
+[Reference](#reference) · [Licence](#licence)
 
 ## What you need
 
@@ -66,10 +72,15 @@ notepad .env
 Choose your own passwords in `.env`. Every script reads its logins from there; `.env` is never
 committed.
 
-**2. Build the two local images.**
+**2. Build the app image.**
 
 ```powershell
 podman build -t localhost/acme-app:dev -f apps/Containerfile apps
+```
+
+Grafana is optional, and everything works without it. If you want it, also build its image:
+
+```powershell
 podman build -t localhost/acme-grafana:dev -f grafana/Containerfile grafana
 ```
 
@@ -79,8 +90,8 @@ podman build -t localhost/acme-grafana:dev -f grafana/Containerfile grafana
 ./scripts/up.ps1
 ```
 
-It prints `started <name>` for each container: OpenObserve, Grafana, Postgres, the LLM
-simulator, the Collector and the apps.
+It prints `started <name>` for each container: OpenObserve, Postgres, the LLM simulator, the
+Collector and the apps. Add `-Grafana` to start Grafana too: `./scripts/up.ps1 -Grafana`.
 
 **4. Load the dashboards and alerts into OpenObserve.**
 
@@ -108,7 +119,7 @@ Every panel should print `ok`. Panels that are empty when nothing is wrong are e
 | http://localhost:5080 | OpenObserve: dashboards, logs, metrics, traces, alerts |
 | http://localhost:8080/docs | The service's API |
 | http://localhost:8095/incidents | Open and resolved incidents |
-| http://localhost:3000 | Grafana (optional; `GRAFANA_USER` and `GRAFANA_PASSWORD`) |
+| http://localhost:3000 | Grafana, only with `-Grafana` (`GRAFANA_USER` and `GRAFANA_PASSWORD`) |
 
 **To stop:** `./scripts/down.ps1`. Data volumes are kept, so `./scripts/up.ps1` brings it back
 with its history. To restart only some containers: `./scripts/up.ps1 -Only gateway,agents`.
@@ -125,13 +136,15 @@ separate "GPU" node for the LLM.
 ./scripts/down.ps1
 ```
 
-**2. Do steps 1 and 2 of the Podman lab** if you have not already (`.env` and the two images).
+**2. Do steps 1 and 2 of the Podman lab** if you have not already (`.env` and the app image).
 
 **3. Create the cluster and deploy everything.**
 
 ```powershell
 ./k8s/lab.ps1 up
 ```
+
+To add Grafana, build its image (step 2) and run `./k8s/lab.ps1 up grafana` instead.
 
 This installs `kind`, `kubectl` and `helm` in the Podman machine, creates the cluster, loads the
 images into it, deploys the apps and both collectors, and uploads the dashboards and alerts. The
@@ -151,12 +164,12 @@ what is already there.
 | http://localhost:5081 | OpenObserve |
 | http://localhost:8081/docs | The service's API |
 | http://localhost:8096/incidents | Open and resolved incidents |
-| http://localhost:3001 | Grafana (optional) |
+| http://localhost:3001 | Grafana, only with `up grafana` |
 
 | Node | Labels | Runs |
 |---|---|---|
 | acme-control-plane | | Kubernetes control plane |
-| acme-worker | `role=apps` | OpenObserve, Grafana, Postgres, gateway, agents, bots, load generator, llm-gw |
+| acme-worker | `role=apps` | OpenObserve, Postgres, Grafana (if added), gateway, agents, bots, load generator, llm-gw |
 | acme-worker2 | `role=inference`, `gpu.sim=true` | llm-sim, the DCGM exporter, and (by mistake, on purpose) the re-index job |
 
 **After restarting your computer:**
@@ -185,6 +198,11 @@ ranges on every chart, and incidents and deploys as vertical lines.
 The other boards go deeper into one layer each: see [Dashboards](#dashboards).
 
 ## Break it (chaos scenarios)
+
+Each scenario breaks one layer. The drill-down board shows the fault where it starts and the
+symptom where users feel it. This is the noisy-neighbour run, from the bottom up:
+
+![A batch job on the GPU node fills GPU memory and the KV cache, requests queue, and LLM calls slow from 1 s to 7 to 13 s](docs/images/chain-of-cause.svg)
 
 Start a scenario, watch the drill-down for 3 to 5 minutes, then stop it:
 
@@ -227,7 +245,7 @@ already there.
 
 | Problem | Fix |
 |---|---|
-| `set: - invalid option` when a `.sh` script runs | The file was checked out with Windows line endings. `.gitattributes` keeps `*.sh` as LF: delete the `.sh` files and run `git checkout -- k8s` |
+| `set: - invalid option` when a `.sh` script runs | The file was checked out with Windows line endings. `.gitattributes` keeps them as LF: delete the `.sh` files and run `git checkout -- k8s` |
 | OpenObserve does not answer after a reboot | `podman machine start`, then `./scripts/up.ps1` (Podman lab) or `./k8s/lab.ps1 start` (Kubernetes lab) |
 | Sign-in fails after you changed `.env` | OpenObserve keeps the password it was first started with. Change it in OpenObserve (**IAM** → **Users**), or delete the lab's data volume and start again |
 | A pod shows `ErrImageNeverPull` | The image is not in the cluster. Run `./k8s/lab.ps1 up` again: it reloads every image |
@@ -262,7 +280,8 @@ rebuilds them from the `incidents` and `timeline` streams.
 
 **Grafana (optional):** `grafana/build_grafana.py` writes the same PromQL boards for Grafana,
 reading OpenObserve as a Prometheus data source. OpenObserve has everything; Grafana is there for
-teams that already use it.
+teams that already use it. Turn it on with `./scripts/up.ps1 -Grafana` or
+`./k8s/lab.ps1 up grafana`; the incident bot then draws its markers there too.
 
 ### Alerts and incidents
 
@@ -275,6 +294,12 @@ Every alert calls the incident bot, which:
   minutes without a new alert (**time to resolve**);
 - writes the `incidents` and `timeline` streams and draws markers on the dashboards;
 - exports `acme_incidents_*` metrics.
+
+Those two streams are what an agent needs to explain a failure on its own: every incident, with
+every layer's signals under the same node and pod labels. That is the next step this lab points
+at, the same idea as NVIDIA's [AutoFA](https://huggingface.co/blog/nvidia/autofa) for eval runs:
+
+![An incident opens, an agent reads every layer and labels the cause with evidence, a person approves, and a new detector joins the alerts](docs/images/failure-analysis-loop.svg)
 
 ### How each layer is collected
 
@@ -302,10 +327,29 @@ OpenObserve, and the labels that join them.
 | `k8s/` | kind config, manifests, Helm values for both collectors, `lab.ps1`, chaos script |
 | `dashboards/` | Dashboard builder, panel checker, marker rebuild, dashboard JSON |
 | `alerts/` | Alert builder and alert JSON |
-| `docs/` | Per-layer collection notes, scenario report, runbooks |
+| `docs/` | Per-layer collection notes, scenario report, runbooks, diagrams (`docs/images/`) |
 | `scripts/` | Podman lab start, stop and chaos; `run_scenarios.py` |
 | `grafana/` | Optional Grafana image, provisioning and boards |
 | `db/seed.sql` | Sales schema, sample data and docs for the RAG agent |
+| `.github/workflows/ci.yml` | Checks on every push: Python compiles, generated JSON matches the builders, JSON and YAML parse, shell and PowerShell scripts are clean |
+
+### Versions
+
+Everything is pinned to the versions the lab was tested with, so a fresh clone gets the same lab.
+
+| Component | Version | Set in |
+|---|---|---|
+| OpenObserve | `v1.0.4` | `scripts/up.ps1`, `k8s/manifests/00-platform.yaml`, `k8s/up.sh` |
+| LLM simulator (llm-d-inference-sim) | `v0.11.2` | `scripts/up.ps1`, `k8s/manifests/20-inference.yaml`, `k8s/up.sh` |
+| OpenTelemetry Collector (contrib) | `0.156.0` | `scripts/up.ps1`, `k8s/helm/*.yaml` |
+| OpenTelemetry Collector Helm chart | `0.185.0` | `k8s/up.sh` |
+| Postgres 17 with pgvector | `1.0.0-pg17-bookworm` | `scripts/up.ps1`, `k8s/manifests/00-platform.yaml`, `k8s/up.sh` |
+| Grafana (optional) | `13.4.0` | `grafana/Containerfile` |
+| Python base image | `3.11-slim` | `apps/Containerfile` |
+| kind, kubectl, helm | `v0.33.0`, `v1.38.0`, `v4.3.3` | `k8s/install-tools.sh` |
+
+To move to a newer OpenObserve, change its tag in those three files, run the lab, and run
+`python dashboards/check_dashboards.py` to confirm every panel still answers.
 
 ### Lab-only settings
 
@@ -321,3 +365,7 @@ These make the lab work on a laptop. Do not copy them to production:
 
 Replace `fake-dcgm` with NVIDIA's DCGM exporter and `llm-sim` with vLLM. The metric names,
 dashboards and alerts stay the same; the GPU values become real.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

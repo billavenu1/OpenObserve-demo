@@ -36,7 +36,7 @@ spec:
       nodeSelector: { role: apps }
       containers:
         - name: openobserve
-          image: public.ecr.aws/zinclabs/openobserve:latest
+          image: public.ecr.aws/zinclabs/openobserve:v1.0.4
           imagePullPolicy: IfNotPresent
           env:
             - { name: ZO_DATA_DIR, value: /data }
@@ -76,7 +76,7 @@ spec:
       nodeSelector: { role: apps }
       containers:
         - name: postgres
-          image: docker.io/pgvector/pgvector:pg17
+          image: docker.io/pgvector/pgvector:1.0.0-pg17-bookworm
           imagePullPolicy: IfNotPresent
           args: ["-c", "shared_preload_libraries=pg_stat_statements"]
           env:

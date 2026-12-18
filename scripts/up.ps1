@@ -1,7 +1,8 @@
 ﻿# Starts the Acme Insights lab on rootless Podman.
 # Usage: ./scripts/up.ps1  (from the repo root; reads .env)
 #        ./scripts/up.ps1 -Only agents,gateway   (restart just those containers)
-param([string[]]$Only)
+#        ./scripts/up.ps1 -Grafana               (also start the optional Grafana)
+param([string[]]$Only, [switch]$Grafana)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $envs = Get-Content "$root/.env" | ConvertFrom-StringData
@@ -11,7 +12,7 @@ $gfauth = B64 "$($envs.GRAFANA_USER):$($envs.GRAFANA_PASSWORD)"
 $img = "localhost/acme-app:dev"
 
 podman network exists acme-net; if (-not $?) { podman network create acme-net | Out-Null }
-foreach ($v in "o2-lab-data", "grafana-data") { podman volume exists $v; if (-not $?) { podman volume create $v | Out-Null } }
+foreach ($v in @("o2-lab-data") + @(if ($Grafana) { "grafana-data" })) { podman volume exists $v; if (-not $?) { podman volume create $v | Out-Null } }
 
 function Start-Lab($name, [string[]]$runArgs) {
   if ($Only -and $name -notin $Only) { return }
@@ -31,7 +32,8 @@ Start-Lab openobserve-lab @("-p", "5080:5080", "-v", "o2-lab-data:/data", "-e", 
   "-e", "ZO_TELEMETRY=false",
   # Lab only: alert webhooks go to the incident bot on a private container IP, which the SSRF guard blocks.
   "-e", "ZO_SKIP_SSRF_CHECKS=true", "-e", "ZO_ROOT_USER_EMAIL=$($envs.O2_USER)",
-  "-e", "ZO_ROOT_USER_PASSWORD=$($envs.O2_PASSWORD)", "public.ecr.aws/zinclabs/openobserve:latest")
+  "-e", "ZO_ROOT_USER_PASSWORD=$($envs.O2_PASSWORD)", "public.ecr.aws/zinclabs/openobserve:v1.0.4")
+if ($Grafana) {
 Start-Lab grafana @("-p", "3000:3000", "-v", "grafana-data:/var/lib/grafana",
   "-v", "$root/grafana/provisioning:/etc/grafana/provisioning:ro",
   "-v", "$root/grafana/dashboards:/var/lib/grafana/dashboards:ro",
@@ -41,14 +43,15 @@ Start-Lab grafana @("-p", "3000:3000", "-v", "grafana-data:/var/lib/grafana",
   "-e", "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/acme-drilldown.json",
   "-e", "O2_URL=http://openobserve-lab:5080", "-e", "O2_USER=$($envs.O2_USER)", "-e", "O2_PASSWORD=$($envs.O2_PASSWORD)",
   "localhost/acme-grafana:dev")
+}
 
 # ---- data layer ---------------------------------------------------------------
 Start-Lab postgres @("-p", "127.0.0.1:5433:5432", "-e", "POSTGRES_USER=acme", "-e", "POSTGRES_PASSWORD=acme",
   "-e", "POSTGRES_DB=acme", "-v", "$root/db/seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro",
-  "docker.io/pgvector/pgvector:pg17", "postgres", "-c", "shared_preload_libraries=pg_stat_statements")
+  "docker.io/pgvector/pgvector:1.0.0-pg17-bookworm", "postgres", "-c", "shared_preload_libraries=pg_stat_statements")
 
 # ---- inference: vLLM-compatible simulator (real vllm:* metrics, no GPU) -------------
-Start-Lab llm-sim @("-p", "8000:8000", "-e", "POD_IP=127.0.0.1", "ghcr.io/llm-d/llm-d-inference-sim:latest",
+Start-Lab llm-sim @("-p", "8000:8000", "-e", "POD_IP=127.0.0.1", "ghcr.io/llm-d/llm-d-inference-sim:v0.11.2",
   "--model", "Qwen/Qwen2.5-1.5B-Instruct", "--port", "8000", "--mode", "random",
   "--max-num-seqs", "8", "--enable-kvcache", "--kv-cache-size", "384", "--max-model-len", "3072",
   "--time-to-first-token", "250ms", "--time-to-first-token-std-dev", "70ms",
@@ -65,10 +68,10 @@ Start-Lab otel-collector @("-p", "4317:4317", "-p", "4318:4318", "-e", "O2_AUTH=
 # ---- the service ------------------------------------------------------------------------
 App agents agents app-node-1 @("-e", "LLM_URL=http://llm-gw:8000/v1")
 App gateway gateway app-node-1 @("-p", "8080:8080")
-App incident-bot incident_bot app-node-1 @("-p", "8095:8095", "-e", "O2_AUTH=$o2auth",
-  "-e", "GRAFANA_URL=http://grafana:3000", "-e", "GRAFANA_AUTH=$gfauth")
+$gfEnv = if ($Grafana) { @("-e", "GRAFANA_URL=http://grafana:3000", "-e", "GRAFANA_AUTH=$gfauth") } else { @() }
+App incident-bot incident_bot app-node-1 (@("-p", "8095:8095", "-e", "O2_AUTH=$o2auth") + $gfEnv)
 App eval-job eval_job app-node-1 @("-e", "EVAL_EVERY=120")
 App loadgen loadgen app-node-1 @("-e", "BASE_RPS=0.4")
 
-Write-Host "`nOpenObserve http://localhost:5080 | Grafana http://localhost:3000 | Gateway http://localhost:8080/docs | Incidents http://localhost:8095/incidents"
+Write-Host "`nOpenObserve http://localhost:5080$(if ($Grafana) { ' | Grafana http://localhost:3000' }) | Gateway http://localhost:8080/docs | Incidents http://localhost:8095/incidents"
 

@@ -1,0 +1,81 @@
+# Checks that need no cluster: the code compiles, the generated dashboards, alerts and runbooks
+# match their builders, every config file parses, and the scripts are clean.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]   # the lowest and highest versions the README supports
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Every Python file compiles
+        run: python -m compileall -q apps alerts dashboards grafana scripts
+
+      - name: Rebuild dashboards, alerts, runbooks and Grafana boards (no upload)
+        run: |
+          python dashboards/build_dashboards.py
+          python alerts/build_alerts.py
+          python grafana/build_grafana.py
+
+      - name: Generated files match what is committed
+        run: |
+          git status --porcelain
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Every JSON file parses
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          files = [p for p in pathlib.Path(".").rglob("*.json") if ".git" not in p.parts]
+          for p in files:
+              json.loads(p.read_text(encoding="utf-8"))
+          print(f"{len(files)} JSON files parse")
+          PY
+
+      - name: Every YAML file parses
+        run: |
+          pip install --quiet pyyaml
+          python - <<'PY'
+          import pathlib, yaml
+          files = [p for p in pathlib.Path(".").rglob("*.y*ml") if ".git" not in p.parts]
+          for p in files:
+              list(yaml.safe_load_all(p.read_text(encoding="utf-8")))
+          print(f"{len(files)} YAML files parse")
+          PY
+
+      - name: Shell scripts pass shellcheck
+        run: shellcheck k8s/*.sh
+
+      - name: PowerShell scripts parse
+        shell: pwsh
+        run: |
+          $failed = 0
+          foreach ($f in Get-ChildItem -Recurse -Filter *.ps1) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "$($f.Name):$($e.Extent.StartLineNumber) $($e.Message)"; $failed++ }
+          }
+          if ($failed) { exit 1 }
+          Write-Host "PowerShell scripts parse"

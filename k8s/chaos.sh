@@ -42,10 +42,10 @@ case "$S" in
     else kubectl -n acme-inference exec ds/nvidia-dcgm-exporter -- rm -f /tmp/inject_xid; fi ;;
   llm-crash)
     event chaos "$S" inference "LLM server scaled to zero"
-    kubectl -n acme-inference scale deploy/llm-sim --replicas=$( [ "$A" = start ] && echo 0 || echo 1 ) ;;
+    kubectl -n acme-inference scale deploy/llm-sim --replicas="$( [ "$A" = start ] && echo 0 || echo 1 )" ;;
   db-down)
     event chaos "$S" database "Postgres scaled to zero"
-    kubectl -n acme-data scale statefulset/postgres --replicas=$( [ "$A" = start ] && echo 0 || echo 1 ) ;;
+    kubectl -n acme-data scale statefulset/postgres --replicas="$( [ "$A" = start ] && echo 0 || echo 1 )" ;;
   oom-kill)
     event chaos "$S" kubernetes "agents memory limit cut to 64Mi -> OOMKilled, crash loop"
     # The request must not exceed the limit, so lower both (Kubernetes rejects the change otherwise).

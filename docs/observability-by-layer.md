@@ -43,7 +43,7 @@ sharing its GPU with a batch job. That is only visible from the inference node i
 2. `dcgm_fi_dev_fb_used{k8s_node_name="acme-worker2"}` is high (GPU),
 3. `k8s_pod_cpu_usage{k8s_node_name="acme-worker2"}` lists a pod in namespace `batch` (Kubernetes).
 
-All three share `k8s_node_name`, so one Grafana variable (`$node`) filters every row of the
+All three share `k8s_node_name`, so one dashboard variable (`$node`) filters every row of the
 drill-down dashboard to the same machine. The agent's own metrics carry `k8s_node_name` too, so
 the symptom row and the cause rows line up on the same time axis.
 

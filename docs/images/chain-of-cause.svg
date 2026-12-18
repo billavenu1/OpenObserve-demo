@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620" width="760" height="620" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The chain of cause behind a slow LLM call</title>
+<defs>
+<marker id="a-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/></marker>
+<marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+<marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+<marker id="a-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+<marker id="a-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+</defs>
+<rect width="760" height="620" fill="#ffffff"/>
+<text x="40" y="44" text-anchor="start" font-size="22" font-weight="600" fill="#1f2937">Why the LLM call was slow</text>
+<text x="40" y="70" text-anchor="start" font-size="14" font-weight="400" fill="#6b7280">Numbers from the lab&#x27;s batch-job run. Read from the bottom up.</text>
+<rect x="60" y="516" width="470" height="70" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="295.0" y="546.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">A batch job is scheduled onto the GPU node</text>
+<text x="295.0" y="566.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">Kubernetes: a pod in namespace batch appears</text>
+<rect x="60" y="412" width="470" height="70" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="295.0" y="442.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">GPU memory 16% → 90%</text>
+<text x="295.0" y="462.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">DCGM exporter</text>
+<line x1="295.0" y1="516" x2="295.0" y2="482" stroke="#6b7280" stroke-width="2" marker-end="url(#a-muted)"/>
+<rect x="60" y="308" width="470" height="70" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="295.0" y="338.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">KV cache 0% → 92%</text>
+<text x="295.0" y="358.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">vLLM /metrics</text>
+<line x1="295.0" y1="412" x2="295.0" y2="378" stroke="#6b7280" stroke-width="2" marker-end="url(#a-muted)"/>
+<rect x="60" y="204" width="470" height="70" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="295.0" y="234.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">Requests waiting 0 → 44</text>
+<text x="295.0" y="254.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">vLLM queue; time to first token 0.48 s → 13.6 s</text>
+<line x1="295.0" y1="308" x2="295.0" y2="274" stroke="#6b7280" stroke-width="2" marker-end="url(#a-muted)"/>
+<rect x="60" y="100" width="470" height="70" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+<text x="295.0" y="130.1" text-anchor="middle" font-size="15" font-weight="600" fill="#1f2937">LLM calls take 7 to 13 s; the task takes 28 s</text>
+<text x="295.0" y="150.4" text-anchor="middle" font-size="13" font-weight="400" fill="#6b7280">the agent&#x27;s trace</text>
+<line x1="295.0" y1="204" x2="295.0" y2="170" stroke="#6b7280" stroke-width="2" marker-end="url(#a-muted)"/>
+<path d="M560,586 h12 V204 h-12" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+<text x="584" y="391.0" text-anchor="start" font-size="15" font-weight="600" fill="#1f2937">Invisible in</text>
+<text x="584" y="411.0" text-anchor="start" font-size="15" font-weight="600" fill="#1f2937">agent traces</text>
+<path d="M560,170 h12 V100 h-12" fill="none" stroke="#ef4444" stroke-width="1.5"/>
+<text x="584" y="131.0" text-anchor="start" font-size="15" font-weight="600" fill="#b91c1c">What the trace</text>
+<text x="584" y="151.0" text-anchor="start" font-size="15" font-weight="600" fill="#b91c1c">shows</text>
+</svg>
