@@ -49,7 +49,8 @@ def _labels(sql):
         if "histogram(" in e or e == "_timestamp":
             lab = "Time"
         elif "percentile" in e:
-            lab = f"P{int(float(re.search(r'0\.(\d+)', e).group(0)) * 100)} (ms)"
+            pct = int(float(re.search(r"0\.(\d+)", e).group(0)) * 100)
+            lab = f"P{pct} (ms)"
         elif e.startswith("avg("):
             lab = "Avg (ms)"
         elif e.startswith("max(duration"):
