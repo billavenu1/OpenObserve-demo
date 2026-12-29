@@ -11,7 +11,7 @@ param(
   [switch]$List
 )
 $scenarios = [ordered]@{
-  "noisy-neighbour" = @("inference", "Re-index batch job lands on the inference node and fills the LLM's slots and KV cache")
+  "noisy-neighbour" = @("inference", "Re-index batch job floods the LLM server and fills its request slots and KV cache")
   "bad-deploy"      = @("agent",     "agent-service v1.3.0 ships a prompt change that produces invalid SQL")
   "slow-sql"        = @("database",  "Revenue queries lose their index and do full scans")
   "network-latency" = @("network",   "400 ms added on the path between agents and the LLM (llm-gw)")

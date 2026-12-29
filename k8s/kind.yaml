@@ -1,6 +1,6 @@
 # Three-node kind cluster on rootless Podman: one control plane, one app node,
-# one "GPU" inference node (simulated). The inference node is deliberately NOT
-# tainted, which is how the noisy-neighbour incident happens; the fix is a taint.
+# one "GPU" inference node (simulated). The inference node is not
+# tainted, so other pods can run there too.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: acme

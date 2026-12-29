@@ -5,7 +5,9 @@ Produced by `python scripts/run_scenarios.py` on the kind cluster, one scenario 
 last value before the fault; *during* is the worst value while it ran. Signals that did not
 move are left out. Time to detect is measured from the moment the fault started.
 
-GPU values are simulated (the DCGM exporter derives them from the LLM server's load).
+GPU values are simulated (the DCGM exporter derives them from the LLM server's load). Task and
+LLM-call P95 values are estimates: they come from OpenTelemetry's default histogram buckets
+(0, 5, 10, 25, 50 s and up).
 
 ## noisy-neighbour
 

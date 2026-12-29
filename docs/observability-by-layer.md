@@ -37,11 +37,12 @@ labels: `k8s_node_name`, `k8s_pod_name`, `k8s_namespace_name` (plus `trace_id` i
 
 A trace shows the agent's view: every span of a request, including the LLM call, carries the
 **caller's** node (`acme-worker`). It cannot show that the model server on `acme-worker2` is
-sharing its GPU with a batch job. That is only visible from the inference node itself:
+busy with a batch job's requests. That is only visible from the inference side:
 
-1. `vllm:kv_cache_usage_perc{k8s_node_name="acme-worker2"}` is high (inference),
-2. `dcgm_fi_dev_fb_used{k8s_node_name="acme-worker2"}` is high (GPU),
+1. `vllm:num_requests_waiting{k8s_node_name="acme-worker2"}` is high (inference),
+2. `vllm:kv_cache_usage_perc{k8s_node_name="acme-worker2"}` is high (inference),
 3. `k8s_pod_cpu_usage{k8s_node_name="acme-worker2"}` lists a pod in namespace `batch` (Kubernetes).
+   The scenario pins the job there so it shows up; it would slow the agents from any node.
 
 All three share `k8s_node_name`, so one dashboard variable (`$node`) filters every row of the
 drill-down dashboard to the same machine. The agent's own metrics carry `k8s_node_name` too, so
@@ -61,7 +62,7 @@ the symptom row and the cause rows line up on the same time axis.
 
 | Scenario | Layer broken | First layer to show it | What a trace alone would show |
 |---|---|---|---|
-| noisy-neighbour | Inference / Compute (shared node) | KV cache, queue, GPU memory on `acme-worker2` | "LLM call slow" — no reason |
+| noisy-neighbour | Inference (shared model server) | Queue, then KV cache, on `acme-worker2` | "LLM call slow" — no reason |
 | bad-deploy | Agent (prompt) | SQL errors, LLM calls per task, handoffs | Failed `run_sql` spans (this one traces do show) |
 | slow-sql | Database | SQL span P95, slow statement | A slow `SELECT` span |
 | network-latency | Network | Probe through llm-gw vs direct; agent-side vs server-side LLM time | "LLM call slow" — and the server says it is fast |

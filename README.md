@@ -214,7 +214,7 @@ The other boards go deeper into one layer each: see [Dashboards](#dashboards).
 Each scenario breaks one layer. The drill-down board shows the fault where it starts and the
 symptom where users feel it. This is the noisy-neighbour run, from the bottom up:
 
-![A batch job on the GPU node fills GPU memory and the KV cache, requests queue, and LLM calls slow from 1 s to 7 to 13 s](docs/images/chain-of-cause.svg)
+![A batch job floods the model server, all 8 request slots are busy, requests queue, and LLM calls slow from 1 s to 7 to 13 s](docs/images/chain-of-cause.svg)
 
 Start a scenario, watch the drill-down for 3 to 5 minutes, then stop it:
 
@@ -229,7 +229,7 @@ Start a scenario, watch the drill-down for 3 to 5 minutes, then stop it:
 
 | Scenario | Layer | What happens | Alerts that fire |
 |---|---|---|---|
-| noisy-neighbour | inference | A re-index batch job on the inference node fills the LLM's slots and KV cache | llm-queue-backlog, ttft-high, task-latency-high, kv-cache-high, gpu-memory-high |
+| noisy-neighbour | inference | A re-index batch job floods the LLM server and fills its request slots and KV cache | llm-queue-backlog, ttft-high, task-latency-high, kv-cache-high, gpu-memory-high |
 | bad-deploy | agent | A prompt change in v1.3.0 makes invalid SQL; the graph retries and hands off | sql-errors |
 | slow-sql | database | Revenue queries lose their index | sql-slow |
 | network-latency | network | 400 ms added between the agents and the LLM | llm-network-path-slow |
@@ -252,6 +252,11 @@ Each scenario holds the fault for 3 minutes and then waits for recovery, so the 
 about an hour. `--hold 120` shortens it, but alerts that need several minutes of evidence (KV
 cache, GPU memory) may not fire. Results go to `docs/scenario-report.md`; the latest run is
 already there.
+
+**Read two of the numbers with care.** Task and LLM-call P95 values are estimates: the apps use
+OpenTelemetry's default histogram buckets (0, 5, 10, 25, 50 s and up), so 44 s only means
+"between 25 and 50". GPU memory is simulated from the KV cache; a real vLLM server reserves most
+of its GPU memory at startup, so that line would barely move.
 
 ## Troubleshooting
 
@@ -379,7 +384,8 @@ These make the lab work on a laptop. Do not copy them to production:
 ### Moving to real GPUs
 
 Replace `fake-dcgm` with NVIDIA's DCGM exporter and `llm-sim` with vLLM. The metric names,
-dashboards and alerts stay the same; the GPU values become real.
+dashboards and alerts stay the same; the GPU values become real. This has not been tested yet.
+Raise or drop the `gpu-memory-high` alert there: vLLM reserves most of the GPU memory at startup.
 
 ## Licence
 

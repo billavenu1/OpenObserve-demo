@@ -13,8 +13,8 @@ GPU memory is above 90%.
 
 ## Check
 
-1. Compute: GPU memory, Inference: KV cache.
-1. Timeline: what else was scheduled on the node.
+1. Inference: KV cache. In this lab the simulated GPU memory follows it.
+1. Real vLLM reserves most GPU memory at startup: raise this threshold there, or drop the alert.
 
 ## Fix
 

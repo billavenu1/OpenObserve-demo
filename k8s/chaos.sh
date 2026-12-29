@@ -14,17 +14,18 @@ flag() {  # agent-service chaos flags
 on() { [ "$A" = start ] && echo true || echo false; }
 case "$S" in
   noisy-neighbour)
-    event chaos "$S" inference "reindex CronJob runs on the untainted inference node"
+    event chaos "$S" inference "reindex CronJob floods the model server with long requests"
     if [ "$A" = start ]; then
       kubectl -n batch delete job reindex-manual --ignore-not-found
-      # Pin to the inference node to reproduce deterministically what the scheduler may do on its own.
+      # The slowdown comes from the job's requests to llm-sim, not from where its pod runs. It is pinned to
+      # the inference node only so that it also shows up in that node's row on the drill-down board.
       kubectl -n batch create job reindex-manual --from=cronjob/reindex --dry-run=client -o json \
         | python3 -c "import json,sys; j=json.load(sys.stdin); j['spec']['template']['spec']['nodeSelector']={'gpu.sim':'true'}; print(json.dumps(j))" \
         | kubectl apply -f -
     else
       kubectl -n batch delete job reindex-manual --ignore-not-found
-      # The fix: taint the inference node so only inference pods (which tolerate it) land there.
-      echo "fix: kubectl taint node acme-worker2 dedicated=inference:NoSchedule  (and add a toleration to llm-sim)"
+      # A taint would not help: the job reaches llm-sim over the network from any node.
+      echo "fix: give batch traffic its own model server replica, or cap the job's CONCURRENCY and max_tokens"
     fi ;;
   bad-deploy)
     event deploy agent-service agent "agent-service $( [ "$A" = start ] && echo 1.3.0 || echo '1.2.0 (rollback)')"

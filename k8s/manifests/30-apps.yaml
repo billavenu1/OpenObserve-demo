@@ -165,8 +165,8 @@ spec:
             - { name: BASE_RPS, value: "0.4" }
           resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { memory: 256Mi } }
 ---
-# Nightly re-index. No nodeSelector and no toleration needed: the inference node has
-# no taint, so the scheduler is free to put it there. That is the incident.
+# Nightly re-index. It sends 12 long requests at a time to the same model server the agents use,
+# which has 8 request slots (--max-num-seqs). That is the incident, whichever node this pod runs on.
 apiVersion: batch/v1
 kind: CronJob
 metadata: { name: reindex, namespace: batch }

@@ -1,7 +1,7 @@
 """Nightly re-index batch job: re-embeds and re-summarises the docs table by
-calling the LLM with long generations at high concurrency. Scheduled onto the
-inference node, it is the 'noisy neighbour' in the article's incident: it fills
-the LLM server's slots and KV cache, so interactive agent calls queue behind it.
+calling the LLM with long generations at high concurrency. It is the
+'noisy neighbour' in the article's incident: its requests fill the LLM server's slots
+and KV cache, so interactive agent calls queue behind it. Where its pod runs does not matter.
 """
 import asyncio
 import os
